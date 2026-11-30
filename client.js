@@ -158,9 +158,28 @@ function resolveWorkspaceName(sessionId, sessions, workspaces) {
   const row = sessions && sessions.byId ? sessions.byId[sessionId] : void 0;
   return basename(row ? row.cwd : void 0);
 }
-var layerState = { layer: null, text: null, name: "", lastRect: null };
+var layerState = {
+  layer: null,
+  text: null,
+  name: "",
+  settings: null,
+  flashUntil: 0,
+  flashTimer: 0
+};
 var LAYER_ID = "hss-project-watermark-layer";
+var FLASH_TAIL_MS = 120;
+function now() {
+  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+}
+function clearFlash() {
+  layerState.flashUntil = 0;
+  if (layerState.flashTimer !== 0) {
+    window.clearTimeout(layerState.flashTimer);
+    layerState.flashTimer = 0;
+  }
+}
 function removeLayers() {
+  clearFlash();
   for (const node of document.querySelectorAll("[data-wm-layer]")) node.remove();
   layerState.layer = null;
   layerState.text = null;
@@ -215,9 +234,14 @@ function conversationRect(anchor) {
   }
   return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
 }
+function settle(text, opacity) {
+  text.style.transition = "none";
+  text.style.opacity = String(opacity);
+}
 function paint(anchor, name, settings, animate) {
   const layer = ensureLayer();
   if (!settings.enabled || name === "") {
+    clearFlash();
     layer.layer.style.display = "none";
     return;
   }
@@ -236,17 +260,33 @@ function paint(anchor, name, settings, animate) {
   text.style.margin = "0 auto";
   const changed = layerState.name !== name;
   layerState.name = name;
-  if (!animate || !changed) {
-    text.style.transition = "none";
-    text.style.opacity = String(settings.opacity);
+  layerState.settings = settings;
+  const flashing = layerState.flashUntil > now();
+  if (!animate) {
+    if (!flashing) settle(text, settings.opacity);
     return;
   }
-  text.style.transition = "none";
-  text.style.opacity = String(settings.flashOpacity);
+  if (!changed) {
+    if (!flashing) settle(text, settings.opacity);
+    return;
+  }
+  clearFlash();
+  layerState.flashUntil = now() + settings.flashMs;
+  settle(text, settings.flashOpacity);
+  void text.offsetWidth;
   window.requestAnimationFrame(() => {
+    if (layerState.text !== text) return;
     text.style.transition = "opacity " + settings.flashMs + "ms cubic-bezier(0.22, 1, 0.36, 1)";
     text.style.opacity = String(settings.opacity);
   });
+  layerState.flashTimer = window.setTimeout(() => {
+    layerState.flashTimer = 0;
+    layerState.flashUntil = 0;
+    if (layerState.text !== text) return;
+    const latest = layerState.settings || settings;
+    if (!latest.enabled) return;
+    settle(text, latest.opacity);
+  }, settings.flashMs + FLASH_TAIL_MS);
 }
 function WatermarkOverlay(props) {
   const [settings] = useLocalSettings();

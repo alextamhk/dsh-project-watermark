@@ -149,12 +149,37 @@ function resolveWorkspaceName(sessionId, sessions, workspaces) {
  * 背景層：純 DOM，掛在 document.body，不經 React。
  * ------------------------------------------------------------------ */
 
-const layerState = { layer: null, text: null, name: '', lastRect: null }
+const layerState = {
+  layer: null,
+  text: null,
+  name: '',
+  settings: null,
+  flashUntil: 0,
+  flashTimer: 0,
+}
 
 const LAYER_ID = 'hss-project-watermark-layer'
+/** 閃爍動畫結束後多留一點時間，等 transitionend 真的跑完再定案。 */
+const FLASH_TAIL_MS = 120
+
+function now() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now()
+}
+
+/** 停掉進行中的閃爍（換名字、關閉、HMR 都用得到）。 */
+function clearFlash() {
+  layerState.flashUntil = 0
+  if (layerState.flashTimer !== 0) {
+    window.clearTimeout(layerState.flashTimer)
+    layerState.flashTimer = 0
+  }
+}
 
 /** 收掉所有殘留的背景層（含舊 module 實例、HMR 重載留下的）。 */
 function removeLayers() {
+  clearFlash()
   for (const node of document.querySelectorAll('[data-wm-layer]')) node.remove()
   layerState.layer = null
   layerState.text = null
@@ -214,9 +239,16 @@ function conversationRect(anchor) {
   return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
 }
 
+/** 立即設定 opacity（不跑 transition）。 */
+function settle(text, opacity) {
+  text.style.transition = 'none'
+  text.style.opacity = String(opacity)
+}
+
 function paint(anchor, name, settings, animate) {
   const layer = ensureLayer()
   if (!settings.enabled || name === '') {
+    clearFlash()
     layer.layer.style.display = 'none'
     return
   }
@@ -237,17 +269,46 @@ function paint(anchor, name, settings, animate) {
 
   const changed = layerState.name !== name
   layerState.name = name
-  if (!animate || !changed) {
-    text.style.transition = 'none'
-    text.style.opacity = String(settings.opacity)
+  layerState.settings = settings
+
+  const flashing = layerState.flashUntil > now()
+
+  // 純幾何重繪（resize、掛載後的 repaint）：只調位置，不要打斷進行中的閃爍。
+  // 這裡原本會把 opacity 直接寫回平常值，導致「掛載那一輪的閃爍」在同一個
+  // frame 內被蓋掉——切換 Project 常常是整個 overlay 重新掛載，所以看起來就是
+  // 「完全沒有閃」。
+  if (!animate) {
+    if (!flashing) settle(text, settings.opacity)
     return
   }
-  text.style.transition = 'none'
-  text.style.opacity = String(settings.flashOpacity)
+
+  // 名稱沒變（只是改了設定）：不閃，直接套用新的平常透明度。
+  if (!changed) {
+    if (!flashing) settle(text, settings.opacity)
+    return
+  }
+
+  // 名稱改變：先亮到 flashOpacity，再花 flashMs 淡回 opacity。
+  clearFlash()
+  layerState.flashUntil = now() + settings.flashMs
+  settle(text, settings.flashOpacity)
+  // 強制一次樣式計算，讓「亮」的狀態真的被算出來。少了這一步，同一 frame 內
+  // 立刻改成目標值時瀏覽器只會看到 opacity 沒變，transition 根本不會觸發。
+  void text.offsetWidth
   window.requestAnimationFrame(() => {
+    if (layerState.text !== text) return
     text.style.transition = 'opacity ' + settings.flashMs + 'ms cubic-bezier(0.22, 1, 0.36, 1)'
     text.style.opacity = String(settings.opacity)
   })
+  // 保險：transition 若被 resize / 重新掛載 / 分頁切換打斷，時間到仍要回到平常值。
+  layerState.flashTimer = window.setTimeout(() => {
+    layerState.flashTimer = 0
+    layerState.flashUntil = 0
+    if (layerState.text !== text) return
+    const latest = layerState.settings || settings
+    if (!latest.enabled) return
+    settle(text, latest.opacity)
+  }, settings.flashMs + FLASH_TAIL_MS)
 }
 
 /* ------------------------------------------------------------------ *
