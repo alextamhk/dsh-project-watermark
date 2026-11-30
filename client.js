@@ -48,8 +48,6 @@ var h = React.createElement;
 var PACKAGE_ID = "project-watermark";
 var LOCALE_NS = PACKAGE_ID;
 var SETTINGS_SLOT = "settings.general.item";
-var BRAND_NAME_SLOT = "sidebar.brand.name";
-var BRAND_MARK_SLOT = "sidebar.brand.mark";
 var OVERLAY_SLOT = "conversation.input.overlay";
 var SETTINGS_ROW_ORDER = 60;
 var STORAGE_KEY = "hss.project-watermark.settings.v1";
@@ -62,8 +60,7 @@ var DEFAULTS = {
   fontSizeVw: 6,
   topVh: 20,
   yOffset: 345,
-  flashMs: 3e3,
-  brandName: "Harness Login"
+  flashMs: 3e3
 };
 var zh = {
   "settings.title": "Project \u80CC\u666F\u6D6E\u6C34\u5370",
@@ -75,7 +72,6 @@ var zh = {
   "settings.fontSize": "\u5B57\u7D1A",
   "settings.top": "\u9AD8\u5EA6",
   "settings.yOffset": "Y \u4F4D\u79FB",
-  "settings.brandName": "\u5DE6\u4E0A\u89D2\u540D\u7A31",
   "settings.flashMs": "\u9583\u720D\u6642\u9593"
 };
 var en = {
@@ -88,7 +84,6 @@ var en = {
   "settings.fontSize": "Size",
   "settings.top": "Height",
   "settings.yOffset": "Y offset",
-  "settings.brandName": "Sidebar brand name",
   "settings.flashMs": "Flash duration"
 };
 var STYLE_TEXT = [
@@ -102,8 +97,6 @@ var STYLE_TEXT = [
   ".pwm-picker{box-sizing:border-box;width:26px;height:26px;padding:2px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:transparent;cursor:pointer;-webkit-appearance:none;appearance:none}",
   ".pwm-picker::-webkit-color-swatch-wrapper{padding:0}",
   ".pwm-picker::-webkit-color-swatch{border:none;border-radius:5px}",
-  ".pwm-input{box-sizing:border-box;width:150px;height:28px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px}",
-  ".pwm-input:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}",
   ".pwm-toggle{flex:none;width:16px;height:16px;margin:0;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}",
   ".pwm-toggleLabel{align-items:center;gap:6px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;display:flex}"
 ].join("");
@@ -123,8 +116,7 @@ function normalize(raw) {
     fontSizeVw: clamp(source.fontSizeVw ?? DEFAULTS.fontSizeVw, 3, 18),
     topVh: clamp(source.topVh ?? DEFAULTS.topVh, 2, 60),
     yOffset: clamp(source.yOffset ?? DEFAULTS.yOffset, -400, 400),
-    flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 1e4),
-    brandName: typeof source.brandName === "string" ? source.brandName.slice(0, 48) : DEFAULTS.brandName
+    flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 1e4)
   };
 }
 function readStored() {
@@ -377,18 +369,6 @@ function WatermarkSettingsRow(props) {
       field(t("settings.top") + " " + Math.round(settings.topVh) + "%", range("topVh", 4, 50, 1, (v) => String(v) + "%")),
       field(t("settings.yOffset") + " " + offsetLabel(settings.yOffset), range("yOffset", -400, 400, 5, offsetLabel)),
       field(t("settings.flashMs") + " " + (settings.flashMs / 1e3).toFixed(1) + "s", range("flashMs", 300, 6e3, 100, (v) => String(v / 1e3) + "s")),
-      field(
-        t("settings.brandName"),
-        h("input", {
-          className: "pwm-input",
-          type: "text",
-          value: settings.brandName,
-          placeholder: "Harness Login",
-          spellCheck: false,
-          onChange: (event) => update({ brandName: event.target.value }),
-          "aria-label": t("settings.brandName")
-        })
-      ),
       h(
         "label",
         { className: "pwm-toggleLabel" },
@@ -401,57 +381,6 @@ function WatermarkSettingsRow(props) {
         t("settings.toggle")
       )
     )
-  );
-}
-function BrandMark(props) {
-  const size = typeof props.size === "number" && props.size > 0 ? props.size : 24;
-  return h(
-    "div",
-    {
-      "data-hss-brand-mark": "",
-      "aria-hidden": "true",
-      style: {
-        width: size + "px",
-        height: size + "px",
-        flex: "none",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: Math.round(size * 0.3) + "px",
-        background: "color-mix(in srgb, currentColor 14%, transparent)",
-        color: "currentColor",
-        fontSize: Math.round(size * 0.52) + "px",
-        fontWeight: 800,
-        lineHeight: 1,
-        letterSpacing: "-0.02em"
-      }
-    },
-    "H"
-  );
-}
-function BrandName() {
-  const [settings] = useLocalSettings();
-  const text = typeof settings.brandName === "string" ? settings.brandName.trim() : "";
-  if (text === "") return null;
-  return h(
-    "span",
-    {
-      "data-hss-brand-name": "",
-      title: text,
-      style: {
-        display: "block",
-        maxWidth: "100%",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
-        fontSize: "13px",
-        lineHeight: "18px",
-        fontWeight: 600,
-        letterSpacing: "0.02em",
-        color: "inherit"
-      }
-    },
-    text
   );
 }
 var inject = ["slots", "locale"];
@@ -475,20 +404,6 @@ function apply(ctx) {
     SETTINGS_SLOT,
     () => ctx.slots.register({ name: SETTINGS_SLOT, id: PACKAGE_ID, order: SETTINGS_ROW_ORDER, locale: LOCALE_NS }, WatermarkSettingsRow)
   );
-  ctx.slots.inject(BRAND_MARK_SLOT, () => {
-    try {
-      ctx.slots.register({ name: BRAND_MARK_SLOT, id: PACKAGE_ID }, BrandMark);
-    } catch (error) {
-      console.warn("project-watermark: brand mark not replaced", error);
-    }
-  });
-  ctx.slots.inject(BRAND_NAME_SLOT, () => {
-    try {
-      ctx.slots.register({ name: BRAND_NAME_SLOT, id: PACKAGE_ID }, BrandName);
-    } catch (error) {
-      console.warn("project-watermark: brand name not replaced", error);
-    }
-  });
 }
     return module.exports;
   },
