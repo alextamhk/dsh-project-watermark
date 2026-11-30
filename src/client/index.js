@@ -33,6 +33,7 @@ const DEFAULTS = {
   flashOpacity: 0.16,
   fontSizeVw: 9,
   topVh: 20,
+  yOffset: 0,
   flashMs: 3000,
 }
 
@@ -45,6 +46,7 @@ const zh = {
   'settings.flashOpacity': '閃爍亮度',
   'settings.fontSize': '字級',
   'settings.top': '高度',
+  'settings.yOffset': 'Y 位移',
   'settings.flashMs': '閃爍時間',
 }
 
@@ -57,6 +59,7 @@ const en = {
   'settings.flashOpacity': 'Flash opacity',
   'settings.fontSize': 'Size',
   'settings.top': 'Height',
+  'settings.yOffset': 'Y offset',
   'settings.flashMs': 'Flash duration',
 }
 
@@ -91,6 +94,7 @@ function normalize(raw) {
     flashOpacity: clamp(source.flashOpacity ?? DEFAULTS.flashOpacity, 0, 0.6),
     fontSizeVw: clamp(source.fontSizeVw ?? DEFAULTS.fontSizeVw, 3, 18),
     topVh: clamp(source.topVh ?? DEFAULTS.topVh, 2, 60),
+    yOffset: clamp(source.yOffset ?? DEFAULTS.yOffset, -400, 400),
     flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 10000),
   }
 }
@@ -261,7 +265,7 @@ function paint(anchor, name, settings, animate) {
 
   const text = layer.text
   if (text.textContent !== name) text.textContent = name
-  text.style.top = Math.round((box.height * settings.topVh) / 100) + 'px'
+  text.style.top = Math.round((box.height * settings.topVh) / 100 + settings.yOffset) + 'px'
   text.style.fontSize = 'clamp(40px, ' + settings.fontSizeVw + 'vw, 200px)'
   text.style.color = settings.color
   text.style.maxWidth = Math.round(box.width * 0.94) + 'px'
@@ -387,6 +391,8 @@ function WatermarkSettingsRow(props) {
 
   const field = (label, control) =>
     h('label', { className: 'pwm-field' }, h('span', null, label), control)
+  /** 帶正負號的 px 標籤：0px / +25px / -25px。 */
+  const offsetLabel = (value) => (value > 0 ? '+' : '') + Math.round(value) + 'px'
   const range = (key, min, max, step, format) =>
     h('input', {
       className: 'pwm-range',
@@ -426,6 +432,7 @@ function WatermarkSettingsRow(props) {
       field(t('settings.flashOpacity') + ' ' + Math.round(settings.flashOpacity * 100) + '%', range('flashOpacity', 0.02, 0.5, 0.005, (v) => String(Math.round(v * 100)) + '%')),
       field(t('settings.fontSize') + ' ' + Math.round(settings.fontSizeVw) + 'vw', range('fontSizeVw', 3, 16, 0.5, (v) => String(v) + 'vw')),
       field(t('settings.top') + ' ' + Math.round(settings.topVh) + '%', range('topVh', 4, 50, 1, (v) => String(v) + '%')),
+      field(t('settings.yOffset') + ' ' + offsetLabel(settings.yOffset), range('yOffset', -400, 400, 5, offsetLabel)),
       field(t('settings.flashMs') + ' ' + (settings.flashMs / 1000).toFixed(1) + 's', range('flashMs', 300, 6000, 100, (v) => String(v / 1000) + 's')),
       h(
         'label',

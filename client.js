@@ -59,6 +59,7 @@ var DEFAULTS = {
   flashOpacity: 0.16,
   fontSizeVw: 9,
   topVh: 20,
+  yOffset: 0,
   flashMs: 3e3
 };
 var zh = {
@@ -70,6 +71,7 @@ var zh = {
   "settings.flashOpacity": "\u9583\u720D\u4EAE\u5EA6",
   "settings.fontSize": "\u5B57\u7D1A",
   "settings.top": "\u9AD8\u5EA6",
+  "settings.yOffset": "Y \u4F4D\u79FB",
   "settings.flashMs": "\u9583\u720D\u6642\u9593"
 };
 var en = {
@@ -81,6 +83,7 @@ var en = {
   "settings.flashOpacity": "Flash opacity",
   "settings.fontSize": "Size",
   "settings.top": "Height",
+  "settings.yOffset": "Y offset",
   "settings.flashMs": "Flash duration"
 };
 var STYLE_TEXT = [
@@ -112,6 +115,7 @@ function normalize(raw) {
     flashOpacity: clamp(source.flashOpacity ?? DEFAULTS.flashOpacity, 0, 0.6),
     fontSizeVw: clamp(source.fontSizeVw ?? DEFAULTS.fontSizeVw, 3, 18),
     topVh: clamp(source.topVh ?? DEFAULTS.topVh, 2, 60),
+    yOffset: clamp(source.yOffset ?? DEFAULTS.yOffset, -400, 400),
     flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 1e4)
   };
 }
@@ -253,7 +257,7 @@ function paint(anchor, name, settings, animate) {
   layer.layer.style.height = box.height + "px";
   const text = layer.text;
   if (text.textContent !== name) text.textContent = name;
-  text.style.top = Math.round(box.height * settings.topVh / 100) + "px";
+  text.style.top = Math.round(box.height * settings.topVh / 100 + settings.yOffset) + "px";
   text.style.fontSize = "clamp(40px, " + settings.fontSizeVw + "vw, 200px)";
   text.style.color = settings.color;
   text.style.maxWidth = Math.round(box.width * 0.94) + "px";
@@ -325,6 +329,7 @@ function WatermarkSettingsRow(props) {
   const t = props.t;
   const [settings, update] = useLocalSettings();
   const field = (label, control) => h("label", { className: "pwm-field" }, h("span", null, label), control);
+  const offsetLabel = (value) => (value > 0 ? "+" : "") + Math.round(value) + "px";
   const range = (key, min, max, step, format) => h("input", {
     className: "pwm-range",
     type: "range",
@@ -362,6 +367,7 @@ function WatermarkSettingsRow(props) {
       field(t("settings.flashOpacity") + " " + Math.round(settings.flashOpacity * 100) + "%", range("flashOpacity", 0.02, 0.5, 5e-3, (v) => String(Math.round(v * 100)) + "%")),
       field(t("settings.fontSize") + " " + Math.round(settings.fontSizeVw) + "vw", range("fontSizeVw", 3, 16, 0.5, (v) => String(v) + "vw")),
       field(t("settings.top") + " " + Math.round(settings.topVh) + "%", range("topVh", 4, 50, 1, (v) => String(v) + "%")),
+      field(t("settings.yOffset") + " " + offsetLabel(settings.yOffset), range("yOffset", -400, 400, 5, offsetLabel)),
       field(t("settings.flashMs") + " " + (settings.flashMs / 1e3).toFixed(1) + "s", range("flashMs", 300, 6e3, 100, (v) => String(v / 1e3) + "s")),
       h(
         "label",
