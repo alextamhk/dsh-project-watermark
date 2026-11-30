@@ -222,7 +222,10 @@ function ensureLayer() {
     'font-family:system-ui,"Segoe UI","Microsoft JhengHei",sans-serif',
     "font-weight:700",
     "letter-spacing:0.02em",
-    "line-height:1"
+    "line-height:1",
+    // line-height:1 的行框只有 1em 高，而 Segoe UI 的 g/p/y 下伸部會超出行框約 0.14em；
+    // 沒有這段 padding 時 overflow:hidden 會把字的尾巴切平（不是被對話區裁掉）。
+    "padding-bottom:0.22em"
   ].join(";");
   layer.appendChild(text);
   document.body.appendChild(layer);
