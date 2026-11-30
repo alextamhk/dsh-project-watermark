@@ -56,10 +56,10 @@ var DEFAULTS = {
   enabled: true,
   color: "#ffffff",
   opacity: 0.05,
-  flashOpacity: 0.16,
-  fontSizeVw: 9,
+  flashOpacity: 0.5,
+  fontSizeVw: 6,
   topVh: 20,
-  yOffset: 0,
+  yOffset: 345,
   flashMs: 3e3
 };
 var zh = {
