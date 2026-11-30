@@ -21,6 +21,7 @@ const PACKAGE_ID = 'project-watermark'
 const LOCALE_NS = PACKAGE_ID
 const SETTINGS_SLOT = 'settings.general.item'
 const BRAND_NAME_SLOT = 'sidebar.brand.name'
+const BRAND_MARK_SLOT = 'sidebar.brand.mark'
 const OVERLAY_SLOT = 'conversation.input.overlay'
 const SETTINGS_ROW_ORDER = 60
 
@@ -468,6 +469,34 @@ function WatermarkSettingsRow(props) {
   )
 }
 
+/** 左上角的品牌圖形：中性 `H` 方塊，完全不含 DeepSeek 品牌。 */
+function BrandMark(props) {
+  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 24
+  return h(
+    'div',
+    {
+      'data-hss-brand-mark': '',
+      'aria-hidden': 'true',
+      style: {
+        width: size + 'px',
+        height: size + 'px',
+        flex: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: Math.round(size * 0.3) + 'px',
+        background: 'color-mix(in srgb, currentColor 14%, transparent)',
+        color: 'currentColor',
+        fontSize: Math.round(size * 0.52) + 'px',
+        fontWeight: 800,
+        lineHeight: 1,
+        letterSpacing: '-0.02em',
+      },
+    },
+    'H',
+  )
+}
+
 /** 左上角（sidebar 品牌列）的名稱；用來區分不同環境／部署。 */
 function BrandName() {
   const [settings] = useLocalSettings()
@@ -518,8 +547,20 @@ export function apply(ctx) {
   ctx.slots.inject(SETTINGS_SLOT, () =>
     ctx.slots.register({ name: SETTINGS_SLOT, id: PACKAGE_ID, order: SETTINGS_ROW_ORDER, locale: LOCALE_NS }, WatermarkSettingsRow),
   )
-  // 左上角品牌名稱：佔用 sidebar 的 single slot，替換官方「DeepSeek Harness」字樣。
-  ctx.slots.inject(BRAND_NAME_SLOT, () =>
-    ctx.slots.register({ name: BRAND_NAME_SLOT, id: PACKAGE_ID }, BrandName),
-  )
+  // 左上角品牌：佔用 sidebar 的 single slot，把官方魚形 + DeepSeek 字樣整個換掉。
+  // 用 try/catch 包住：若上游把 slot 鎖成不可替換，也不要讓整個外掛（含水印）失效。
+  ctx.slots.inject(BRAND_MARK_SLOT, () => {
+    try {
+      ctx.slots.register({ name: BRAND_MARK_SLOT, id: PACKAGE_ID }, BrandMark)
+    } catch (error) {
+      console.warn('project-watermark: brand mark not replaced', error)
+    }
+  })
+  ctx.slots.inject(BRAND_NAME_SLOT, () => {
+    try {
+      ctx.slots.register({ name: BRAND_NAME_SLOT, id: PACKAGE_ID }, BrandName)
+    } catch (error) {
+      console.warn('project-watermark: brand name not replaced', error)
+    }
+  })
 }

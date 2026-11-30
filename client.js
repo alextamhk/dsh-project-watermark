@@ -49,6 +49,7 @@ var PACKAGE_ID = "project-watermark";
 var LOCALE_NS = PACKAGE_ID;
 var SETTINGS_SLOT = "settings.general.item";
 var BRAND_NAME_SLOT = "sidebar.brand.name";
+var BRAND_MARK_SLOT = "sidebar.brand.mark";
 var OVERLAY_SLOT = "conversation.input.overlay";
 var SETTINGS_ROW_ORDER = 60;
 var STORAGE_KEY = "hss.project-watermark.settings.v1";
@@ -402,6 +403,32 @@ function WatermarkSettingsRow(props) {
     )
   );
 }
+function BrandMark(props) {
+  const size = typeof props.size === "number" && props.size > 0 ? props.size : 24;
+  return h(
+    "div",
+    {
+      "data-hss-brand-mark": "",
+      "aria-hidden": "true",
+      style: {
+        width: size + "px",
+        height: size + "px",
+        flex: "none",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: Math.round(size * 0.3) + "px",
+        background: "color-mix(in srgb, currentColor 14%, transparent)",
+        color: "currentColor",
+        fontSize: Math.round(size * 0.52) + "px",
+        fontWeight: 800,
+        lineHeight: 1,
+        letterSpacing: "-0.02em"
+      }
+    },
+    "H"
+  );
+}
 function BrandName() {
   const [settings] = useLocalSettings();
   const text = typeof settings.brandName === "string" ? settings.brandName.trim() : "";
@@ -448,10 +475,20 @@ function apply(ctx) {
     SETTINGS_SLOT,
     () => ctx.slots.register({ name: SETTINGS_SLOT, id: PACKAGE_ID, order: SETTINGS_ROW_ORDER, locale: LOCALE_NS }, WatermarkSettingsRow)
   );
-  ctx.slots.inject(
-    BRAND_NAME_SLOT,
-    () => ctx.slots.register({ name: BRAND_NAME_SLOT, id: PACKAGE_ID }, BrandName)
-  );
+  ctx.slots.inject(BRAND_MARK_SLOT, () => {
+    try {
+      ctx.slots.register({ name: BRAND_MARK_SLOT, id: PACKAGE_ID }, BrandMark);
+    } catch (error) {
+      console.warn("project-watermark: brand mark not replaced", error);
+    }
+  });
+  ctx.slots.inject(BRAND_NAME_SLOT, () => {
+    try {
+      ctx.slots.register({ name: BRAND_NAME_SLOT, id: PACKAGE_ID }, BrandName);
+    } catch (error) {
+      console.warn("project-watermark: brand name not replaced", error);
+    }
+  });
 }
     return module.exports;
   },
