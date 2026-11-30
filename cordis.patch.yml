@@ -1,0 +1,4 @@
+# dsh-project-watermark：把 host 端 plugin 掛進 profile
+- insert:
+    - id: project-watermark
+      name: 'dsh-project-watermark'
