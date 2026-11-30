@@ -20,6 +20,7 @@ const h = React.createElement
 const PACKAGE_ID = 'project-watermark'
 const LOCALE_NS = PACKAGE_ID
 const SETTINGS_SLOT = 'settings.general.item'
+const BRAND_NAME_SLOT = 'sidebar.brand.name'
 const OVERLAY_SLOT = 'conversation.input.overlay'
 const SETTINGS_ROW_ORDER = 60
 
@@ -35,6 +36,7 @@ const DEFAULTS = {
   topVh: 20,
   yOffset: 345,
   flashMs: 3000,
+  brandName: 'Harness Login',
 }
 
 const zh = {
@@ -47,6 +49,7 @@ const zh = {
   'settings.fontSize': '字級',
   'settings.top': '高度',
   'settings.yOffset': 'Y 位移',
+  'settings.brandName': '左上角名稱',
   'settings.flashMs': '閃爍時間',
 }
 
@@ -60,6 +63,7 @@ const en = {
   'settings.fontSize': 'Size',
   'settings.top': 'Height',
   'settings.yOffset': 'Y offset',
+  'settings.brandName': 'Sidebar brand name',
   'settings.flashMs': 'Flash duration',
 }
 
@@ -74,6 +78,8 @@ const STYLE_TEXT = [
   '.pwm-picker{box-sizing:border-box;width:26px;height:26px;padding:2px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:transparent;cursor:pointer;-webkit-appearance:none;appearance:none}',
   '.pwm-picker::-webkit-color-swatch-wrapper{padding:0}',
   '.pwm-picker::-webkit-color-swatch{border:none;border-radius:5px}',
+  '.pwm-input{box-sizing:border-box;width:150px;height:28px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px}',
+  '.pwm-input:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}',
   '.pwm-toggle{flex:none;width:16px;height:16px;margin:0;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}',
   '.pwm-toggleLabel{align-items:center;gap:6px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;display:flex}',
 ].join('')
@@ -96,6 +102,7 @@ function normalize(raw) {
     topVh: clamp(source.topVh ?? DEFAULTS.topVh, 2, 60),
     yOffset: clamp(source.yOffset ?? DEFAULTS.yOffset, -400, 400),
     flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 10000),
+    brandName: typeof source.brandName === 'string' ? source.brandName.slice(0, 48) : DEFAULTS.brandName,
   }
 }
 
@@ -434,6 +441,18 @@ function WatermarkSettingsRow(props) {
       field(t('settings.top') + ' ' + Math.round(settings.topVh) + '%', range('topVh', 4, 50, 1, (v) => String(v) + '%')),
       field(t('settings.yOffset') + ' ' + offsetLabel(settings.yOffset), range('yOffset', -400, 400, 5, offsetLabel)),
       field(t('settings.flashMs') + ' ' + (settings.flashMs / 1000).toFixed(1) + 's', range('flashMs', 300, 6000, 100, (v) => String(v / 1000) + 's')),
+      field(
+        t('settings.brandName'),
+        h('input', {
+          className: 'pwm-input',
+          type: 'text',
+          value: settings.brandName,
+          placeholder: 'Harness Login',
+          spellCheck: false,
+          onChange: (event) => update({ brandName: event.target.value }),
+          'aria-label': t('settings.brandName'),
+        }),
+      ),
       h(
         'label',
         { className: 'pwm-toggleLabel' },
@@ -446,6 +465,33 @@ function WatermarkSettingsRow(props) {
         t('settings.toggle'),
       ),
     ),
+  )
+}
+
+/** 左上角（sidebar 品牌列）的名稱；用來區分不同環境／部署。 */
+function BrandName() {
+  const [settings] = useLocalSettings()
+  const text = typeof settings.brandName === 'string' ? settings.brandName.trim() : ''
+  if (text === '') return null
+  return h(
+    'span',
+    {
+      'data-hss-brand-name': '',
+      title: text,
+      style: {
+        display: 'block',
+        maxWidth: '100%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        fontSize: '13px',
+        lineHeight: '18px',
+        fontWeight: 600,
+        letterSpacing: '0.02em',
+        color: 'inherit',
+      },
+    },
+    text,
   )
 }
 
@@ -471,5 +517,9 @@ export function apply(ctx) {
   )
   ctx.slots.inject(SETTINGS_SLOT, () =>
     ctx.slots.register({ name: SETTINGS_SLOT, id: PACKAGE_ID, order: SETTINGS_ROW_ORDER, locale: LOCALE_NS }, WatermarkSettingsRow),
+  )
+  // 左上角品牌名稱：佔用 sidebar 的 single slot，替換官方「DeepSeek Harness」字樣。
+  ctx.slots.inject(BRAND_NAME_SLOT, () =>
+    ctx.slots.register({ name: BRAND_NAME_SLOT, id: PACKAGE_ID }, BrandName),
   )
 }
