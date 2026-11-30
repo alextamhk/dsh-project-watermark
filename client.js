@@ -54,7 +54,8 @@ var STORAGE_KEY = "hss.project-watermark.settings.v1";
 var SETTINGS_EVENT = "hss-project-watermark-settings";
 var DEFAULTS = {
   enabled: true,
-  color: "#ffffff",
+  colorDark: "#ffffff",
+  colorLight: "#000000",
   opacity: 0.05,
   flashOpacity: 0.5,
   fontSizeVw: 6,
@@ -64,9 +65,10 @@ var DEFAULTS = {
 };
 var zh = {
   "settings.title": "Project \u80CC\u666F\u6D6E\u6C34\u5370",
-  "settings.description": "\u5728\u5C0D\u8A71\u5340\u80CC\u666F\u7528\u6697\u8272\u5927\u5B57\u986F\u793A\u76EE\u524D Project\uFF08Workspace\uFF09\u540D\u7A31\uFF1B\u5207\u63DB Project \u6642\u6703\u9583\u4E00\u4E0B\u518D\u6DE1\u56DE\u3002\u984F\u8272\u3001\u900F\u660E\u5EA6\u3001\u5B57\u7D1A\u8207\u4F4D\u7F6E\u90FD\u53EF\u8ABF\u6574\u3002",
+  "settings.description": "\u5728\u5C0D\u8A71\u5340\u80CC\u666F\u7528\u6697\u8272\u5927\u5B57\u986F\u793A\u76EE\u524D Project\uFF08Workspace\uFF09\u540D\u7A31\uFF1B\u5207\u63DB Project \u6642\u6703\u9583\u4E00\u4E0B\u518D\u6DE1\u56DE\u3002\u6DF1\u8272\uFF0F\u6DFA\u8272\u6A21\u5F0F\u7684\u984F\u8272\u5206\u958B\u8A2D\u5B9A\uFF0C\u6703\u8DDF\u8457 GUI \u4E3B\u984C\u81EA\u52D5\u5207\u63DB\uFF1B\u900F\u660E\u5EA6\u3001\u5B57\u7D1A\u8207\u4F4D\u7F6E\u90FD\u53EF\u8ABF\u6574\u3002",
   "settings.toggle": "\u986F\u793A",
-  "settings.color": "\u984F\u8272",
+  "settings.colorDark": "\u6DF1\u8272\u6A21\u5F0F",
+  "settings.colorLight": "\u6DFA\u8272\u6A21\u5F0F",
   "settings.opacity": "\u5E73\u5E38\u900F\u660E\u5EA6",
   "settings.flashOpacity": "\u9583\u720D\u4EAE\u5EA6",
   "settings.fontSize": "\u5B57\u7D1A",
@@ -76,9 +78,10 @@ var zh = {
 };
 var en = {
   "settings.title": "Project background watermark",
-  "settings.description": "Shows the current Project (Workspace) name as a large dim watermark behind the conversation, and flashes once when the Project changes. Colour, opacity, size and position are adjustable.",
+  "settings.description": "Shows the current Project (Workspace) name as a large dim watermark behind the conversation, and flashes once when the Project changes. Dark and light mode colours are set separately and follow the GUI theme automatically.",
   "settings.toggle": "Show",
-  "settings.color": "Colour",
+  "settings.colorDark": "Dark mode",
+  "settings.colorLight": "Light mode",
   "settings.opacity": "Idle opacity",
   "settings.flashOpacity": "Flash opacity",
   "settings.fontSize": "Size",
@@ -105,12 +108,18 @@ function clamp(value, min, max) {
   if (!Number.isFinite(n)) return min;
   return Math.min(max, Math.max(min, n));
 }
+var HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+function hexOr(value, fallback) {
+  return typeof value === "string" && HEX_COLOR.test(value) ? value : fallback;
+}
 function normalize(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
-  const color = typeof source.color === "string" && /^#[0-9a-fA-F]{6}$/.test(source.color) ? source.color : DEFAULTS.color;
+  const legacy = hexOr(source.color, null);
+  const legacyForLight = legacy !== null && legacy.toLowerCase() !== "#ffffff" ? legacy : null;
   return {
     enabled: source.enabled !== false,
-    color,
+    colorDark: hexOr(source.colorDark, legacy ?? DEFAULTS.colorDark),
+    colorLight: hexOr(source.colorLight, legacyForLight ?? DEFAULTS.colorLight),
     opacity: clamp(source.opacity ?? DEFAULTS.opacity, 0, 0.5),
     flashOpacity: clamp(source.flashOpacity ?? DEFAULTS.flashOpacity, 0, 0.6),
     fontSizeVw: clamp(source.fontSizeVw ?? DEFAULTS.fontSizeVw, 3, 18),
@@ -118,6 +127,20 @@ function normalize(raw) {
     yOffset: clamp(source.yOffset ?? DEFAULTS.yOffset, -400, 400),
     flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 1e4)
   };
+}
+var DARK_THEME_ATTRIBUTE = "data-ds-dark-theme";
+function isDarkTheme() {
+  if (typeof document === "undefined") return false;
+  const body = document.body;
+  if (body && body.hasAttribute(DARK_THEME_ATTRIBUTE)) return true;
+  const root = document.documentElement;
+  const scheme = root && root.style ? root.style.colorScheme : "";
+  if (scheme === "dark") return true;
+  if (scheme === "light") return false;
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false;
+}
+function pickColor(settings) {
+  return isDarkTheme() ? settings.colorDark : settings.colorLight;
 }
 function readStored() {
   try {
@@ -262,7 +285,7 @@ function paint(anchor, name, settings, animate) {
   if (text.textContent !== name) text.textContent = name;
   text.style.top = Math.round(box.height * settings.topVh / 100 + settings.yOffset) + "px";
   text.style.fontSize = "clamp(40px, " + settings.fontSizeVw + "vw, 200px)";
-  text.style.color = settings.color;
+  text.style.color = pickColor(settings);
   text.style.maxWidth = Math.round(box.width * 0.94) + "px";
   text.style.margin = "0 auto";
   const changed = layerState.name !== name;
@@ -319,11 +342,18 @@ function WatermarkOverlay(props) {
     const target = anchorRef.current && anchorRef.current.closest ? anchorRef.current.closest("[data-conversation-content]") : null;
     const observer = target ? new ResizeObserver(repaint) : null;
     if (observer && target) observer.observe(target);
+    const themeObserver = new MutationObserver(repaint);
+    themeObserver.observe(document.body, { attributes: true, attributeFilter: [DARK_THEME_ATTRIBUTE] });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ds-theme-source", "style"] });
+    const schemeMedia = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    if (schemeMedia) schemeMedia.addEventListener("change", repaint);
     void repaint();
     return () => {
       if (frameHandle !== 0) window.cancelAnimationFrame(frameHandle);
       window.removeEventListener("resize", repaint);
       if (observer) observer.disconnect();
+      themeObserver.disconnect();
+      if (schemeMedia) schemeMedia.removeEventListener("change", repaint);
     };
   }, []);
   return h("span", { ref: anchorRef, "data-wm-anchor": "", style: { display: "none" } });
@@ -332,6 +362,13 @@ function WatermarkSettingsRow(props) {
   const t = props.t;
   const [settings, update] = useLocalSettings();
   const field = (label, control) => h("label", { className: "pwm-field" }, h("span", null, label), control);
+  const colorPicker = (key) => h("input", {
+    className: "pwm-picker",
+    type: "color",
+    value: settings[key],
+    onChange: (event) => update({ [key]: event.target.value }),
+    "aria-label": t("settings." + key)
+  });
   const offsetLabel = (value) => (value > 0 ? "+" : "") + Math.round(value) + "px";
   const range = (key, min, max, step, format) => h("input", {
     className: "pwm-range",
@@ -356,16 +393,8 @@ function WatermarkSettingsRow(props) {
     h(
       "div",
       { className: "pwm-rowControl" },
-      field(
-        t("settings.color"),
-        h("input", {
-          className: "pwm-picker",
-          type: "color",
-          value: settings.color,
-          onChange: (event) => update({ color: event.target.value }),
-          "aria-label": t("settings.color")
-        })
-      ),
+      field(t("settings.colorDark"), colorPicker("colorDark")),
+      field(t("settings.colorLight"), colorPicker("colorLight")),
       field(t("settings.opacity") + " " + Math.round(settings.opacity * 100) + "%", range("opacity", 0, 0.3, 5e-3, (v) => String(Math.round(v * 100)) + "%")),
       field(t("settings.flashOpacity") + " " + Math.round(settings.flashOpacity * 100) + "%", range("flashOpacity", 0.02, 0.5, 5e-3, (v) => String(Math.round(v * 100)) + "%")),
       field(t("settings.fontSize") + " " + Math.round(settings.fontSizeVw) + "vw", range("fontSizeVw", 3, 16, 0.5, (v) => String(v) + "vw")),

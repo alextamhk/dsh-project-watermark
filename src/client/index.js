@@ -28,7 +28,8 @@ const SETTINGS_EVENT = 'hss-project-watermark-settings'
 
 const DEFAULTS = {
   enabled: true,
-  color: '#ffffff',
+  colorDark: '#ffffff',
+  colorLight: '#000000',
   opacity: 0.05,
   flashOpacity: 0.5,
   fontSizeVw: 6,
@@ -39,9 +40,10 @@ const DEFAULTS = {
 
 const zh = {
   'settings.title': 'Project 背景浮水印',
-  'settings.description': '在對話區背景用暗色大字顯示目前 Project（Workspace）名稱；切換 Project 時會閃一下再淡回。顏色、透明度、字級與位置都可調整。',
+  'settings.description': '在對話區背景用暗色大字顯示目前 Project（Workspace）名稱；切換 Project 時會閃一下再淡回。深色／淺色模式的顏色分開設定，會跟著 GUI 主題自動切換；透明度、字級與位置都可調整。',
   'settings.toggle': '顯示',
-  'settings.color': '顏色',
+  'settings.colorDark': '深色模式',
+  'settings.colorLight': '淺色模式',
   'settings.opacity': '平常透明度',
   'settings.flashOpacity': '閃爍亮度',
   'settings.fontSize': '字級',
@@ -52,9 +54,10 @@ const zh = {
 
 const en = {
   'settings.title': 'Project background watermark',
-  'settings.description': 'Shows the current Project (Workspace) name as a large dim watermark behind the conversation, and flashes once when the Project changes. Colour, opacity, size and position are adjustable.',
+  'settings.description': 'Shows the current Project (Workspace) name as a large dim watermark behind the conversation, and flashes once when the Project changes. Dark and light mode colours are set separately and follow the GUI theme automatically.',
   'settings.toggle': 'Show',
-  'settings.color': 'Colour',
+  'settings.colorDark': 'Dark mode',
+  'settings.colorLight': 'Light mode',
   'settings.opacity': 'Idle opacity',
   'settings.flashOpacity': 'Flash opacity',
   'settings.fontSize': 'Size',
@@ -84,12 +87,21 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, n))
 }
 
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+
+function hexOr(value, fallback) {
+  return typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback
+}
+
 function normalize(raw) {
   const source = raw && typeof raw === 'object' ? raw : {}
-  const color = typeof source.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(source.color) ? source.color : DEFAULTS.color
+  // 舊版只有一個 color：自訂顏色兩邊都沿用；舊預設白在淺色模式改用黑，不然白字看不見。
+  const legacy = hexOr(source.color, null)
+  const legacyForLight = legacy !== null && legacy.toLowerCase() !== '#ffffff' ? legacy : null
   return {
     enabled: source.enabled !== false,
-    color,
+    colorDark: hexOr(source.colorDark, legacy ?? DEFAULTS.colorDark),
+    colorLight: hexOr(source.colorLight, legacyForLight ?? DEFAULTS.colorLight),
     opacity: clamp(source.opacity ?? DEFAULTS.opacity, 0, 0.5),
     flashOpacity: clamp(source.flashOpacity ?? DEFAULTS.flashOpacity, 0, 0.6),
     fontSizeVw: clamp(source.fontSizeVw ?? DEFAULTS.fontSizeVw, 3, 18),
@@ -97,6 +109,31 @@ function normalize(raw) {
     yOffset: clamp(source.yOffset ?? DEFAULTS.yOffset, -400, 400),
     flashMs: clamp(source.flashMs ?? DEFAULTS.flashMs, 300, 10000),
   }
+}
+
+const DARK_THEME_ATTRIBUTE = 'data-ds-dark-theme'
+
+/**
+ * GUI 目前是不是深色主題。
+ * DSH 的 ThemePresenter 在 <body> 掛 data-ds-dark-theme，並在 <html> 設 color-scheme；
+ * 兩者都拿不到時才退回系統偏好。
+ */
+function isDarkTheme() {
+  if (typeof document === 'undefined') return false
+  const body = document.body
+  if (body && body.hasAttribute(DARK_THEME_ATTRIBUTE)) return true
+  const root = document.documentElement
+  const scheme = root && root.style ? root.style.colorScheme : ''
+  if (scheme === 'dark') return true
+  if (scheme === 'light') return false
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : false
+}
+
+/** 依目前主題挑深色／淺色模式的顏色。 */
+function pickColor(settings) {
+  return isDarkTheme() ? settings.colorDark : settings.colorLight
 }
 
 function readStored() {
@@ -270,7 +307,7 @@ function paint(anchor, name, settings, animate) {
   if (text.textContent !== name) text.textContent = name
   text.style.top = Math.round((box.height * settings.topVh) / 100 + settings.yOffset) + 'px'
   text.style.fontSize = 'clamp(40px, ' + settings.fontSizeVw + 'vw, 200px)'
-  text.style.color = settings.color
+  text.style.color = pickColor(settings)
   text.style.maxWidth = Math.round(box.width * 0.94) + 'px'
   text.style.margin = '0 auto'
 
@@ -351,11 +388,22 @@ function WatermarkOverlay(props) {
       : null
     const observer = target ? new ResizeObserver(repaint) : null
     if (observer && target) observer.observe(target)
+    // 換主題時 DSH 會切 <body data-ds-dark-theme>（並改 <html> 的 color-scheme）：
+    // 這裡只重繪顏色，不重新閃爍。
+    const themeObserver = new MutationObserver(repaint)
+    themeObserver.observe(document.body, { attributes: true, attributeFilter: [DARK_THEME_ATTRIBUTE] })
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ds-theme-source', 'style'] })
+    const schemeMedia = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null
+    if (schemeMedia) schemeMedia.addEventListener('change', repaint)
     void repaint()
     return () => {
       if (frameHandle !== 0) window.cancelAnimationFrame(frameHandle)
       window.removeEventListener('resize', repaint)
       if (observer) observer.disconnect()
+      themeObserver.disconnect()
+      if (schemeMedia) schemeMedia.removeEventListener('change', repaint)
     }
   }, [])
 
@@ -394,6 +442,14 @@ function WatermarkSettingsRow(props) {
 
   const field = (label, control) =>
     h('label', { className: 'pwm-field' }, h('span', null, label), control)
+  const colorPicker = (key) =>
+    h('input', {
+      className: 'pwm-picker',
+      type: 'color',
+      value: settings[key],
+      onChange: (event) => update({ [key]: event.target.value }),
+      'aria-label': t('settings.' + key),
+    })
   /** 帶正負號的 px 標籤：0px / +25px / -25px。 */
   const offsetLabel = (value) => (value > 0 ? '+' : '') + Math.round(value) + 'px'
   const range = (key, min, max, step, format) =>
@@ -421,16 +477,8 @@ function WatermarkSettingsRow(props) {
     h(
       'div',
       { className: 'pwm-rowControl' },
-      field(
-        t('settings.color'),
-        h('input', {
-          className: 'pwm-picker',
-          type: 'color',
-          value: settings.color,
-          onChange: (event) => update({ color: event.target.value }),
-          'aria-label': t('settings.color'),
-        }),
-      ),
+      field(t('settings.colorDark'), colorPicker('colorDark')),
+      field(t('settings.colorLight'), colorPicker('colorLight')),
       field(t('settings.opacity') + ' ' + Math.round(settings.opacity * 100) + '%', range('opacity', 0, 0.3, 0.005, (v) => String(Math.round(v * 100)) + '%')),
       field(t('settings.flashOpacity') + ' ' + Math.round(settings.flashOpacity * 100) + '%', range('flashOpacity', 0.02, 0.5, 0.005, (v) => String(Math.round(v * 100)) + '%')),
       field(t('settings.fontSize') + ' ' + Math.round(settings.fontSizeVw) + 'vw', range('fontSizeVw', 3, 16, 0.5, (v) => String(v) + 'vw')),

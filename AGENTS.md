@@ -47,6 +47,8 @@ client 半邊不需要。
    Workspace `title` → Session `cwd` basename → `''`（不顯示）。**不要**加「最近使用的 Workspace」猜測。
 5. 設定存 `localStorage`，key 是 `hss.project-watermark.settings.v1`；每次讀寫都過 `normalize()`。
 6. 背景層要 `pointer-events:none`、`user-select:none`、`z-index:0`，不能擋操作。
+7. 顏色分深色／淺色兩組，由 `pickColor(settings)` 依 `<body data-ds-dark-theme>`（DSH ThemePresenter 掛的）
+   決定；換主題時由 `MutationObserver` 觸發 `paint(..., animate=false)` 更新顏色，**不要**因此重新閃爍。
 
 ## 驗證
 

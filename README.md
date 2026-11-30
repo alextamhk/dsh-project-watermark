@@ -8,7 +8,9 @@ DeepSeek Harness（DSH）Web GUI 外掛：在對話區背景用暗色大字顯�
 
 - 位置：對話區（中欄）背景、水平置中、垂直偏上（「高度」% 之外還可用「Y 位移」px 微調），
   `position: fixed`，不隨捲動移動。
-- 樣式：預設白色 5% 透明度、粗體、`clamp(40px, 9vw, 200px)`。
+- 樣式：粗體、`clamp(40px, 9vw, 200px)`，平常 5% 透明度。
+- 顏色：深色模式預設白（`#ffffff`）、淺色模式預設黑（`#000000`），
+  依 GUI 主題自動切換（偵測 `<body data-ds-dark-theme>`），換主題即時重繪。
 - 閃爍：名稱變更時先亮到 16%，再用 3 秒淡回 5%。
 - 不干擾：`pointer-events: none`、`user-select: none`，點擊與選取完全穿透。
 - 名稱解析順序與 DSH composer 的 workspace chip **完全相同**：
@@ -45,7 +47,8 @@ dsh --profile web --dump-config | Select-String 'project-watermark'
 | 控制項 | 範圍 | 預設 |
 |---|---|---|
 | 顯示 | 開／關 | 開 |
-| 顏色 | 系統選色器（`#rrggbb`） | `#ffffff` |
+| 深色模式顏色 | 系統選色器（`#rrggbb`） | `#ffffff` |
+| 淺色模式顏色 | 系統選色器（`#rrggbb`） | `#000000` |
 | 平常透明度 | 0–30% | 5% |
 | 閃爍亮度 | 2–50% | 16% |
 | 字級 | 3–16vw | 9vw |
